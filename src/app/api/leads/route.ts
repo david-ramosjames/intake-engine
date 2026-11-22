@@ -31,7 +31,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "Invalid request." }, { status: 400 });
   }
 
-  const { slug, answers, attribution = {}, endingType, context = {} } = parsed.data;
+  const { slug, answers, attribution = {}, endingType } = parsed.data;
+  const context = { ...parsed.data.context };
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip =
+    forwarded ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("cf-connecting-ip")?.trim() ||
+    "";
+  if (ip) context.clientIp = ip;
+  else delete context.clientIp;
   const org = await resolvePublicOrg(attribution.org);
   if (!org) return NextResponse.json({ ok: false, error: "Unknown tenant." }, { status: 404 });
 

@@ -105,7 +105,11 @@ export async function JourneyRuntime({
   return (
     <>
       <GoogleTagManager gtmId={gtmId} />
-      <OpenAIAdsPixel pixelId={openaiPixelId} />
+      <OpenAIAdsPixel
+        pixelId={openaiPixelId}
+        pageId={journey.slug}
+        pageName={definition.seo?.title?.trim() || journey.slug}
+      />
       <CallRailScript src={callRailSwapUrl} />
       {/* A strong, keyword-relevant H1 in the server HTML for search engines and
           Google Ads text customization. Visually hidden so it doesn't disturb the

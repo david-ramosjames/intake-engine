@@ -26,6 +26,7 @@ import { measureOpenAILead, measureOpenAIPhoneClick } from "@/components/runtime
 import { SiteChatScript } from "@/components/runtime/SiteChatScript";
 import { SITE_CHAT_CONTENT_ID, SITE_CHAT_FAQ_ID, SITE_CHAT_FOOTER_ID, SITE_CHAT_LOCALE_EVENT, type PublicSiteChat } from "@/modules/integrations/siteChat";
 import {
+  extractContact,
   isComponentVisible,
   isConvertType,
   isTerminalType,
@@ -307,7 +308,14 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
         if (data.leadId) setSavedLeadId(data.leadId);
         outcomeRef.current = outcome;
         if (data.leadId) {
-          measureOpenAILead(data.leadId);
+          const contact = extractContact(definition, ans);
+          void measureOpenAILead(data.leadId, {
+            email: contact.email,
+            phone: contact.phone,
+            displayName: contact.displayName,
+            firstName: typeof ans.first_name === "string" ? ans.first_name : undefined,
+            lastName: typeof ans.last_name === "string" ? ans.last_name : undefined,
+          });
           // Blocked contacts return ok without a lead — don't count them as
           // conversions in funnel analytics or the OpenAI pixel.
           emit("completed", { outcome });
@@ -321,7 +329,7 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
         setBusy(false);
       }
     },
-    [slug, attribution, emit],
+    [slug, attribution, emit, definition],
   );
 
   const goTo = useCallback(

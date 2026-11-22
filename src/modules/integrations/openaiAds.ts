@@ -5,6 +5,14 @@
 
 import { createHash } from "node:crypto";
 import type { StoredLead } from "@/server/store";
+import {
+  countryFromPhone,
+  normalizeEmail,
+  normalizePersonName,
+  normalizePhone,
+  resolvedNameParts,
+  stringAnswer,
+} from "@/modules/integrations/openaiAdsMatch";
 
 export interface OpenAIAdsConfig {
   pixelId?: string;
@@ -29,19 +37,15 @@ function sha256(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-function normalizeEmail(raw: string | undefined): string | undefined {
-  const v = raw?.trim().toLowerCase();
-  return v && v.includes("@") ? v : undefined;
+function hashedList(value: string | undefined): string[] | undefined {
+  return value ? [sha256(value)] : undefined;
 }
 
-/** Digits-only international form (US 10-digit numbers get a leading 1). */
-function normalizePhone(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  let d = raw.replace(/\D/g, "");
-  if (d.startsWith("00")) d = d.slice(2);
-  if (d.length === 10) d = `1${d}`;
-  if (d.length < 8 || d.length > 15) return undefined;
-  return d;
+function publicIp(raw: string | undefined): string | undefined {
+  const v = raw?.trim();
+  if (!v || v === "127.0.0.1" || v === "::1" || v === "localhost") return undefined;
+  if (v.includes(":") || /^\d{1,3}(\.\d{1,3}){3}$/.test(v)) return v;
+  return undefined;
 }
 
 function compact<T extends Record<string, unknown>>(obj: T): Record<string, unknown> {
@@ -66,15 +70,27 @@ export async function forwardLeadToOpenAIAds(
   const apiKey = config.apiKey?.trim();
   if (!pixelId || !apiKey) return;
 
-  const email = normalizeEmail(lead.email);
-  const phone = normalizePhone(lead.phone);
+  const email = normalizeEmail(lead.email || stringAnswer(lead.answers, "email"));
+  const phone = normalizePhone(lead.phone || stringAnswer(lead.answers, "phone"));
+  const names = resolvedNameParts({
+    displayName: lead.displayName,
+    firstName: stringAnswer(lead.answers, "first_name", "firstName"),
+    lastName: stringAnswer(lead.answers, "last_name", "lastName"),
+  });
+  const first = normalizePersonName(names.first);
+  const last = normalizePersonName(names.last);
+  const country = countryFromPhone(phone);
   const sourceUrl = context.pageUrl || context.landingPage || "";
 
   const user = compact({
     obref: context.openaiObref,
-    emails_sha256: email ? [sha256(email)] : undefined,
-    phone_numbers_sha256: phone ? [sha256(phone)] : undefined,
-    external_ids_sha256: [sha256(lead.id)],
+    emails_sha256: hashedList(email),
+    phone_numbers_sha256: hashedList(phone),
+    external_ids_sha256: hashedList(lead.id),
+    first_names_sha256: hashedList(first),
+    last_names_sha256: hashedList(last),
+    countries: country ? [country] : undefined,
+    ip_address: publicIp(context.clientIp),
     user_agent: context.userAgent,
   });
 

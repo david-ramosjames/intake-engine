@@ -68,8 +68,9 @@ export async function submitLead(
   // Finishing on (or heading into) a Sign step — SMS follow-up should wait for
   // "Contract sent" rather than firing on this first Slack post alone.
   const contractPath = endingType === "sign" || context.contractPath === "1";
+  const { clientIp, ...contextWithoutIp } = context;
   const leadContext = {
-    ...context,
+    ...contextWithoutIp,
     ...(contractPath ? { contractPath: "1" } : {}),
   };
 
@@ -123,7 +124,7 @@ export async function submitLead(
   // sends, keyed by lead id so OpenAI can dedupe). Best-effort.
   try {
     const cfg = openaiAdsConfig(settings);
-    if (cfg) await forwardLeadToOpenAIAds(cfg, lead, context);
+    if (cfg) await forwardLeadToOpenAIAds(cfg, lead, { ...context, ...(clientIp ? { clientIp } : {}) });
   } catch (e) {
     console.error("[openai-ads] forward failed", e);
   }

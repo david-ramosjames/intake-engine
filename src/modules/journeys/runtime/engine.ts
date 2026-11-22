@@ -183,9 +183,16 @@ export function extractContact(def: JourneyDefinition, answers: Answers) {
     return undefined;
   };
   const nameKey = ["full_name", "name", "first_name"].find((k) => answers[k]);
+  const fromKey = (...keys: string[]) => {
+    for (const k of keys) {
+      const v = answers[k];
+      if (typeof v === "string" && v.trim()) return v.trim();
+    }
+    return undefined;
+  };
   return {
     displayName: nameKey ? String(answers[nameKey]) : undefined,
-    email: byType("email"),
-    phone: byType("phone"),
+    email: byType("email") || fromKey("email"),
+    phone: byType("phone") || fromKey("phone"),
   };
 }

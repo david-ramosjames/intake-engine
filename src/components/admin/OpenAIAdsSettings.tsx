@@ -92,8 +92,8 @@ export function OpenAIAdsSettings({
           autoComplete="off"
         />
         <p className="mt-1 text-xs text-gray-400">
-          Recommended. Sends the same <code>lead_created</code> event from the server so conversions still count if the
-          browser pixel is blocked. Stored securely; never shown again.
+          Recommended. Sends the same <code>lead_created</code> event from the server (with hashed email, phone, name, and
+          IP) so conversions still count if the browser pixel is blocked. Stored securely; never shown again.
         </p>
       </div>
 

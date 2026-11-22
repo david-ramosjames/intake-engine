@@ -303,10 +303,12 @@ export default async function Settings() {
           </span>
         </div>
         <p className="mt-1 text-sm text-gray-400">
-          Installs OpenAI&apos;s Measurement Pixel on this business&apos;s journey pages. It fires the standard{" "}
-          <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">lead_created</code> event when a visitor
-          completes a form or callback request, or taps Call — one event ChatGPT Ads can optimize on. In Ads Manager,
-          create a conversion for <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">Lead created</code>.
+          Installs OpenAI&apos;s Measurement Pixel on this business&apos;s journey pages. It fires{" "}
+          <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">page_viewed</code> on load and the
+          standard <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">lead_created</code> event when a
+          visitor completes a form or callback request, or taps Call. Form events include hashed email, phone, and name
+          for matching. In Ads Manager, create a conversion for{" "}
+          <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">Lead created</code>.
         </p>
         <div className="mt-5">
           <OpenAIAdsSettings initialPixelId={oai?.pixelId ?? ""} initialHasKey={Boolean(oai?.apiKey)} />
