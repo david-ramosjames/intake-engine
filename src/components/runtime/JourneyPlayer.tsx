@@ -280,7 +280,7 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
               org: attribution?.org,
               answers: ans,
               endingType,
-              context: { ...collectContext(), ...extraContext },
+              context: { ...collectContext(), locale, ...extraContext },
             }),
           }).catch(() => {});
         }
@@ -298,7 +298,9 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
             answers: ans,
             attribution,
             endingType,
-            context: { ...collectContext(), ...extraContext },
+            // locale is the form language (?lang=es ads + toggle). Slack/SMS
+            // follow-up read it from lead context when the URL alone is missing.
+            context: { ...collectContext(), locale, ...extraContext },
           }),
         });
         const data = (await res.json()) as { ok: boolean; leadId?: string; outcome?: Outcome; error?: string };
@@ -329,7 +331,7 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
         setBusy(false);
       }
     },
-    [slug, attribution, emit, definition],
+    [slug, attribution, emit, definition, locale],
   );
 
   const goTo = useCallback(

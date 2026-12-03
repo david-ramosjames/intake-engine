@@ -56,6 +56,34 @@ function leadContext(journey: StoredJourney, lead: StoredLead): Ctx {
   return ctx;
 }
 
+/**
+ * Spanish ads land on ?lang=es (and the form locale toggle keeps that query).
+ * SMS follow-up and Docket read Language: / the landing URL from this Slack card.
+ */
+function languageFromLeadContext(lead: StoredLead): "es" | "en" | null {
+  const locale = String(lead.context?.locale ?? "").trim().toLowerCase();
+  if (locale.startsWith("es")) return "es";
+  if (locale.startsWith("en")) return "en";
+
+  for (const key of ["landingPage", "pageUrl"] as const) {
+    const href = String(lead.context?.[key] ?? "").trim();
+    if (!href) continue;
+    try {
+      const url = new URL(href);
+      for (const param of ["lang", "hl", "locale", "language"]) {
+        const value = (url.searchParams.get(param) || "").trim().toLowerCase();
+        if (value.startsWith("es")) return "es";
+        if (value.startsWith("en")) return "en";
+      }
+      if (/\/es(?:\/|$)/i.test(url.pathname)) return "es";
+      if (/\/en(?:\/|$)/i.test(url.pathname)) return "en";
+    } catch {
+      /* ignore malformed */
+    }
+  }
+  return null;
+}
+
 /** A complete, readable summary of the lead for Slack: contact, source, and
  *  every question/answer with its label. So the intake team has it all in one
  *  message without opening the dashboard. */
@@ -65,6 +93,10 @@ function buildLeadDetail(journey: StoredJourney, lead: StoredLead): string {
   if (contact) lines.push(contact);
   const src = [lead.source, lead.medium].filter(Boolean).join(" / ");
   if (src) lines.push(`Source: ${src}${lead.campaign ? ` · campaign ${lead.campaign}` : ""}`);
+  const language = languageFromLeadContext(lead);
+  if (language) lines.push(`Language: ${language === "es" ? "Spanish" : "English"}`);
+  const landing = String(lead.context?.landingPage || lead.context?.pageUrl || "").trim();
+  if (landing) lines.push(`Landing page: ${landing}`);
   const rows = answerRows(journey.definition, lead.answers ?? {});
   if (rows.length) {
     lines.push("");
