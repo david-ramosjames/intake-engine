@@ -164,8 +164,8 @@ export default async function Settings() {
           </span>
         </div>
         <p className="mt-1 text-sm text-gray-400">
-          People you do not want as leads — repeat spam, testers, known bad numbers. If their name, phone, or email
-          matches, they still see the thank-you screen, but we skip the lead, Slack, and contract.
+          Spam and other people you do not want. If their name, phone, or email matches, they still see the thank-you
+          screen, but they are not counted as a lead and their info is not sent to CallRail, Slack, or a contract.
         </p>
         <div className="mt-5">
           <BlockedLeadsSettings

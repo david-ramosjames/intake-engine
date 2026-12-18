@@ -11,7 +11,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { postSlackContractSent } from "@/modules/automations/run";
 import { extractContact } from "@/modules/journeys/runtime/engine";
-import { contactIsBlocked, readBlockedLeads } from "@/modules/settings/blockedLeads";
+import { readBlockedLeads, submissionIsBlocked } from "@/modules/settings/blockedLeads";
 import { readSigningDefaults } from "@/modules/settings/signingDefaults";
 import { getPublishedJourneyCached } from "@/server/journeyCache";
 import { store, type StoredJourney } from "@/server/store";
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   const templateId = (isEs ? templateIdEs : templateIdEn) || templateIdEn;
 
   const contactEarly = extractContact(journey.definition, answers);
-  if (contactIsBlocked(readBlockedLeads(settings), contactEarly)) {
+  if (submissionIsBlocked(readBlockedLeads(settings), contactEarly, answers)) {
     console.warn("[sign] blocked contact — skip contract", {
       slug,
       pageId,

@@ -10,7 +10,7 @@ import { outcomeForPageType, type PageType } from "@/modules/journeys/domain/sch
 import { runLeadAutomations, postSlackMoreDetail } from "@/modules/automations/run";
 import { callRailConfig, forwardLeadToCallRail } from "@/modules/integrations/callrail";
 import { openaiAdsConfig, forwardLeadToOpenAIAds } from "@/modules/integrations/openaiAds";
-import { contactIsBlocked, readBlockedLeads } from "@/modules/settings/blockedLeads";
+import { readBlockedLeads, submissionIsBlocked } from "@/modules/settings/blockedLeads";
 import { store, type LeadOutcome, type StoredJourney, type StoredLead } from "@/server/store";
 
 export interface SubmitResult {
@@ -18,6 +18,8 @@ export interface SubmitResult {
   score: number;
   qualified: boolean;
   outcome: LeadOutcome;
+  /** Spam on the block list: thank-you only. No lead, analytics conversion, or CallRail. */
+  blocked?: boolean;
 }
 
 export interface Attribution {
@@ -38,17 +40,17 @@ export async function submitLead(
   const contact = extractContact(def, answers);
   const settings = await store.getOrgSettings(journey.orgId);
 
-  // Spam / testers on the org block list: still return ok so the visitor sees
-  // thank-you, but do not persist a lead or fire Slack / CallRail / ads.
-  if (contactIsBlocked(readBlockedLeads(settings), contact)) {
-    console.warn("[leads] blocked contact — skip create", {
+  // Spam on the block list still sees thank-you, but is not a lead: no row,
+  // no analytics conversion, no Slack, no CallRail, no ads.
+  if (submissionIsBlocked(readBlockedLeads(settings), contact, answers)) {
+    console.warn("[leads] blocked contact — skip create and CallRail", {
       orgId: journey.orgId,
       slug: journey.slug,
       name: contact.displayName ?? "",
       email: contact.email ?? "",
       phone: contact.phone ?? "",
     });
-    return { leadId: "", score, qualified: false, outcome: "lead" };
+    return { leadId: "", score, qualified: false, outcome: "lead", blocked: true };
   }
 
   // A referral is a *successful* referral only: the visitor chose the affirmative
@@ -148,6 +150,15 @@ export async function enrichLead(
   const def = journey.definition;
   const { score } = scoreLead(def, answers);
   const contact = extractContact(def, answers);
+  const settings = await store.getOrgSettings(journey.orgId);
+  if (submissionIsBlocked(readBlockedLeads(settings), contact, answers)) {
+    console.warn("[leads] blocked contact on enrich — delete lead, skip CallRail", {
+      orgId: journey.orgId,
+      leadId,
+    });
+    await store.deleteLead(journey.orgId, leadId);
+    return true;
+  }
   const current = await store.getLead(journey.orgId, leadId);
   // Promote to a referral if the fuller answers now include the affirmative
   // referral choice — but never downgrade one already recorded as a referral.

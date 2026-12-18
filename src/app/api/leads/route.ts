@@ -49,5 +49,10 @@ export async function POST(req: NextRequest) {
 
   const result = await submitLead(journey, answers, attribution, endingType, context);
 
-  return NextResponse.json({ ok: true, leadId: result.leadId, outcome: result.outcome });
+  return NextResponse.json({
+    ok: true,
+    leadId: result.blocked ? undefined : result.leadId,
+    outcome: result.outcome,
+    blocked: result.blocked === true,
+  });
 }

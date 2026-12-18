@@ -303,25 +303,34 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
             context: { ...collectContext(), locale, ...extraContext },
           }),
         });
-        const data = (await res.json()) as { ok: boolean; leadId?: string; outcome?: Outcome; error?: string };
+        const data = (await res.json()) as {
+          ok: boolean;
+          leadId?: string;
+          outcome?: Outcome;
+          blocked?: boolean;
+          error?: string;
+        };
         if (!res.ok || !data.ok) throw new Error(data.error ?? "Something went wrong.");
         const outcome = data.outcome ?? "lead";
-        leadIdRef.current = data.leadId ?? null;
-        if (data.leadId) setSavedLeadId(data.leadId);
         outcomeRef.current = outcome;
-        if (data.leadId) {
-          const contact = extractContact(definition, ans);
-          void measureOpenAILead(data.leadId, {
-            email: contact.email,
-            phone: contact.phone,
-            displayName: contact.displayName,
-            firstName: typeof ans.first_name === "string" ? ans.first_name : undefined,
-            lastName: typeof ans.last_name === "string" ? ans.last_name : undefined,
-          });
-          // Blocked contacts return ok without a lead — don't count them as
-          // conversions in funnel analytics or the OpenAI pixel.
-          emit("completed", { outcome });
+        // Blocked spam still sees thank-you, but is not a lead: no funnel
+        // conversion, no GTM form tag, no OpenAI event, no CallRail.
+        if (data.blocked || !data.leadId) return outcome;
+        leadIdRef.current = data.leadId;
+        setSavedLeadId(data.leadId);
+        if (extraContext?.intake === "callback") {
+          trackFormSubmit();
+          emit("form_submit");
         }
+        const contact = extractContact(definition, ans);
+        void measureOpenAILead(data.leadId, {
+          email: contact.email,
+          phone: contact.phone,
+          displayName: contact.displayName,
+          firstName: typeof ans.first_name === "string" ? ans.first_name : undefined,
+          lastName: typeof ans.last_name === "string" ? ans.last_name : undefined,
+        });
+        emit("completed", { outcome });
         return outcome;
       } catch (e) {
         submittedRef.current = false;
@@ -331,7 +340,7 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
         setBusy(false);
       }
     },
-    [slug, attribution, emit, definition, locale],
+    [slug, attribution, emit, definition, locale, trackFormSubmit],
   );
 
   const goTo = useCallback(
@@ -626,12 +635,9 @@ export function JourneyPlayer({ slug, definition, attribution, initialLocale, si
       }
     }
     setCbError(null);
-    trackFormSubmit();
-    emit("form_submit");
-    // A completed callback form is a person actively asking to be contacted, so
-    // always record it as a lead (and post to Slack) — never scored as "not a
-    // fit" for skipping the qualifying questions. "success" maps to a lead
-    // outcome; a referral screen still takes precedence if one was reached.
+    // "success" asks the server to record a lead (a referral screen still wins).
+    // A blocked contact still reaches thank-you, but is not counted and is not
+    // sent to CallRail. Conversion events fire only after the server accepts it.
     void finishLead(answers, "success", { intake: "callback" });
   };
 

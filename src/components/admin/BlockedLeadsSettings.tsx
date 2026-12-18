@@ -48,7 +48,9 @@ export function BlockedLeadsSettings({
       const n = (data.names?.length ?? 0) + (data.phones?.length ?? 0) + (data.emails?.length ?? 0);
       setStatus({
         kind: "ok",
-        msg: n ? `Saved. ${n} blocked ${n === 1 ? "entry" : "entries"} — they will not create a lead or Slack post.` : "Saved. Block list is empty.",
+        msg: n
+          ? `Saved. ${n} blocked ${n === 1 ? "entry" : "entries"} — they will not be counted as leads or sent to CallRail.`
+          : "Saved. Block list is empty.",
       });
     } catch (err) {
       setStatus({ kind: "err", msg: err instanceof Error ? err.message : "Could not save." });
@@ -92,9 +94,9 @@ export function BlockedLeadsSettings({
         </div>
       </div>
       <p className="text-xs text-gray-400">
-        If <strong>any</strong> of name, phone, or email matches, the visitor still sees the thank-you / Sign screen,
-        but we skip the lead, Slack, CallRail, ChatGPT Ads conversion, and contract create. Does not change tracking
-        pixels for real leads.
+        If <strong>any</strong> of name, phone, or email matches, the visitor still sees the thank-you / Sign screen.
+        They are not saved as a lead, not counted in analytics, and not sent to CallRail, Slack, ChatGPT Ads, or a
+        contract. Real leads are unchanged.
       </p>
       <div className="flex items-center gap-3">
         <button

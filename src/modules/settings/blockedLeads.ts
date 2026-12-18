@@ -83,6 +83,51 @@ export function contactIsBlocked(list: BlockedLeads, contact: BlockedContact): b
   return false;
 }
 
+function answerStrings(answers: Record<string, unknown> | undefined): string[] {
+  if (!answers) return [];
+  const out: string[] = [];
+  for (const v of Object.values(answers)) {
+    if (typeof v === "string") out.push(v);
+    else if (Array.isArray(v)) {
+      for (const item of v) if (typeof item === "string") out.push(item);
+    }
+  }
+  return out;
+}
+
+/** Last-10 digits of a blocked number appearing inside a longer answer. */
+function answerContainsPhone(value: string, blocked: string): boolean {
+  const digits = normalizePhoneDigits(value);
+  const needle = normalizePhoneDigits(blocked);
+  const last10 = needle.length >= 10 ? needle.slice(-10) : needle;
+  if (last10.length < 10 || digits.length < 10) return false;
+  return digits.includes(last10);
+}
+
+/**
+ * True when the extracted contact OR any submitted answer matches the block
+ * list. Catches phones and emails stored under custom question keys, not only
+ * the denormalized contact fields.
+ */
+export function submissionIsBlocked(
+  list: BlockedLeads,
+  contact: BlockedContact,
+  answers?: Record<string, unknown>,
+): boolean {
+  if (contactIsBlocked(list, contact)) return true;
+  const names = list.names.map(normalizeName).filter(Boolean);
+  const emails = list.emails.map(normalizeEmail).filter(Boolean);
+  for (const raw of answerStrings(answers)) {
+    const value = raw.trim();
+    if (!value) continue;
+    if (names.includes(normalizeName(value))) return true;
+    const lower = value.toLowerCase();
+    if (emails.some((e) => lower === e || lower.includes(e))) return true;
+    if (list.phones.some((p) => phonesMatch(value, p) || answerContainsPhone(value, p))) return true;
+  }
+  return false;
+}
+
 export function blockedLeadsCount(list: BlockedLeads): number {
   return list.names.length + list.phones.length + list.emails.length;
 }
